@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>МОНГОЛ ХЭЛ · FIGHT NIGHT</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{background:#000;font-family:'Arial Narrow',Arial,sans-serif;color:#fff;overflow:hidden;height:100dvh;display:flex;flex-direction:column;user-select:none;}
+
+/* ── HUD ─────────────────────────────────── */
+#hud{
+  display:grid;grid-template-columns:1fr auto 1fr;
+  align-items:center;gap:6px;
+  padding:6px 10px 4px;
+  background:linear-gradient(180deg,#000 60%,transparent);
+  position:absolute;top:0;left:0;right:0;z-index:20;
+}
+.hud-side{display:flex;align-items:center;gap:6px;}
+.hud-side.right{flex-direction:row-reverse;}
+.hud-name{font-size:.65rem;font-weight:900;letter-spacing:2px;text-transform:uppercase;white-space:nowrap;}
+.hud-name.blue{color:#4af;}
+.hud-name.red{color:#e22;}
+.hp-track{flex:1;height:12px;background:#1a1a1a;border:1px solid #333;min-width:50px;position:relative;overflow:hidden;}
+.hp-fill{height:100%;transition:width .5s ease;position:relative;}
+.hp-fill.blue{background:linear-gradient(90deg,#0055aa,#4af);}
+.hp-fill.red{background:linear-gradient(90deg,#880000,#e22);}
+.hp-fill::after{content:'';position:absolute;top:0;left:0;right:0;height:40%;background:rgba(255,255,255,.15);}
+.hud-mid{text-align:center;white-space:nowrap;}
+.hud-round-lbl{font-size:.5rem;letter-spacing:3px;color:#555;text-transform:uppercase;}
+.hud-round-num{font-size:1.2rem;font-weight:900;line-height:1;color:#fff;}
+.hud-school-lbl{font-size:.5rem;color:#555;letter-spacing:1px;text-transform:uppercase;}
+
+/* ── CANVAS ──────────────────────────────── */
+#arena{display:block;width:100%;flex-shrink:0;}
+
+/* ── TIMER ───────────────────────────────── */
+#timer-wrap{height:3px;background:#111;flex-shrink:0;}
+#timer-fill{height:100%;background:#c9a84c;transition:width .1s linear;}
+
+/* ── QUESTION PANEL ──────────────────────── */
+#q-panel{
+  flex:1;overflow:hidden;
+  display:flex;flex-direction:column;gap:8px;
+  padding:10px 12px;
+  background:linear-gradient(180deg,#0a0a0a,#0d0d0d);
+  border-top:1px solid #1e1e1e;
+}
+.q-meta{display:flex;justify-content:space-between;align-items:center;}
+.q-num-lbl{font-size:.58rem;letter-spacing:2px;color:#555;text-transform:uppercase;}
+.q-topic-chip{font-size:.58rem;letter-spacing:2px;text-transform:uppercase;
+  background:#1a1a1a;border:1px solid #2a2a2a;padding:2px 8px;color:#c9a84c;}
+.q-text-box{
+  background:#111;border-left:3px solid #c9a84c;
+  padding:10px 12px;font-size:.92rem;line-height:1.6;color:#ddd;
+  flex-shrink:0;
+}
+.q-passage{
+  font-size:.78rem;line-height:1.65;color:#888;font-style:italic;
+  border-left:2px solid #222;padding:6px 10px;background:#0a0a0a;
+  margin-top:6px;display:none;
+}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:7px;flex-shrink:0;}
+.choice{
+  padding:9px 11px;background:#131313;border:1px solid #222;
+  color:#bbb;font-size:.82rem;text-align:left;cursor:pointer;
+  transition:background .15s,border-color .15s,color .15s;
+  line-height:1.4;
+  clip-path:polygon(6px 0%,100% 0%,calc(100% - 6px) 100%,0% 100%);
+}
+.choice:hover:not(:disabled){background:#1e1e1e;border-color:#444;color:#fff;}
+.choice .ltr{
+  display:inline-block;width:16px;height:16px;background:#1e1e1e;
+  color:#555;font-size:.6rem;font-weight:900;text-align:center;
+  line-height:16px;margin-right:6px;
+}
+.choice.correct{background:rgba(0,180,60,.12);border-color:#0b4;}
+.choice.correct .ltr{background:#0b4;color:#000;}
+.choice.wrong{background:rgba(220,20,20,.12);border-color:#e22;}
+.choice.wrong .ltr{background:#e22;color:#fff;}
+.choice:disabled{cursor:default;}
+#feedback{
+  height:26px;display:flex;align-items:center;justify-content:center;
+  font-size:.72rem;font-weight:700;letter-spacing:2px;text-transform:uppercase;
+  opacity:0;transition:opacity .25s;flex-shrink:0;
+}
+#feedback.show{opacity:1;}
+#feedback.ok{color:#0c5;}
+#feedback.fail{color:#e22;}
+#next-btn{
+  display:none;padding:11px;background:#1a1a1a;
+  border:1px solid #2a2a2a;border-bottom:2px solid #c9a84c;
+  color:#c9a84c;font-size:.7rem;font-weight:900;
+  letter-spacing:4px;text-transform:uppercase;cursor:pointer;
+  flex-shrink:0;transition:background .15s;
+}
+#next-btn:hover{background:#222;}
+
+/* ── INTRO ───────────────────────────────── */
+#intro{
+  position:fixed;inset:0;background:#000;z-index:100;
+  display:flex;flex-direction:column;align-items:center;
+  justify-content:center;padding:28px;text-align:center;
+  overflow:hidden;
+}
+#intro-canvas{position:absolute;inset:0;opacity:.4;}
+.intro-eyebrow{
+  font-size:.6rem;letter-spacing:8px;color:#c9a84c;
+  text-transform:uppercase;margin-bottom:24px;
+  border:1px solid rgba(201,168,76,.3);padding:5px 20px;
+  position:relative;z-index:1;
+}
+.intro-title{
+  font-size:clamp(2.4rem,9vw,5rem);font-weight:900;
+  text-transform:uppercase;letter-spacing:1px;line-height:.95;
+  position:relative;z-index:1;
+}
+.intro-title em{display:block;font-style:normal;
+  background:linear-gradient(135deg,#c9a84c,#ffe080,#c9a84c);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;font-size:.42em;letter-spacing:6px;margin-bottom:8px;}
+.intro-sub{font-size:.72rem;color:#555;letter-spacing:3px;text-transform:uppercase;
+  margin-top:8px;position:relative;z-index:1;}
+.name-label{
+  font-size:.6rem;letter-spacing:4px;color:#c9a84c;text-align:left;
+  display:block;margin-bottom:8px;text-transform:uppercase;margin-top:28px;
+  position:relative;z-index:1;
+}
+#name-input{
+  width:100%;max-width:340px;padding:13px 18px;
+  background:#111;border:none;border-bottom:2px solid #c9a84c;
+  color:#fff;font-size:1rem;letter-spacing:3px;text-transform:uppercase;
+  font-weight:700;outline:none;position:relative;z-index:1;
+}
+#name-input::placeholder{color:#333;text-transform:none;letter-spacing:1px;font-weight:400;}
+#start-btn{
+  width:100%;max-width:340px;margin-top:14px;padding:15px;
+  background:#c9150a;border:none;color:#fff;
+  font-size:.85rem;font-weight:900;letter-spacing:5px;text-transform:uppercase;
+  cursor:pointer;clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);
+  transition:all .15s;position:relative;z-index:1;
+}
+#start-btn::before{content:'';position:absolute;inset:0;
+  background:linear-gradient(180deg,rgba(255,255,255,.08),transparent);pointer-events:none;}
+#start-btn:disabled{background:#2a2a2a;color:#444;cursor:not-allowed;}
+#start-btn:not(:disabled):hover{background:#e8150a;transform:scale(1.02);}
+
+/* ── ROUND CARD ──────────────────────────── */
+#round-card{
+  position:fixed;inset:0;background:#000;z-index:90;
+  display:none;flex-direction:column;align-items:center;
+  justify-content:center;text-align:center;
+}
+.rc-eyebrow{font-size:.6rem;letter-spacing:8px;color:#c9a84c;text-transform:uppercase;margin-bottom:12px;}
+.rc-num{
+  font-size:clamp(5rem,22vw,11rem);font-weight:900;line-height:1;
+  color:#fff;text-shadow:0 0 60px rgba(255,255,255,.2);
+}
+.rc-school{font-size:.85rem;letter-spacing:4px;color:#444;text-transform:uppercase;margin-top:10px;}
+.rc-vs-row{display:flex;align-items:center;gap:16px;margin-top:22px;}
+.rc-fn{font-size:.7rem;font-weight:900;letter-spacing:3px;text-transform:uppercase;}
+.rc-fn.b{color:#4af;}.rc-fn.r{color:#e22;}
+.rc-vs{font-size:1rem;font-weight:900;color:#333;}
+
+/* ── OVERLAYS ────────────────────────────── */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.96);z-index:80;
+  display:none;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;padding:30px;}
+.ov.show{display:flex;}
+.ov-type{font-size:.6rem;letter-spacing:6px;color:#555;text-transform:uppercase;margin-bottom:8px;}
+.ov-verdict{font-size:clamp(2.8rem,10vw,6rem);font-weight:900;text-transform:uppercase;letter-spacing:2px;line-height:1;}
+.ov-sub{font-size:.75rem;letter-spacing:2px;color:#666;margin-top:10px;}
+.ov-sub strong{color:#ccc;}
+.ov-card{
+  margin:22px 0;background:#0d0d0d;border:1px solid #1e1e1e;
+  width:100%;max-width:300px;
+}
+.ov-row{display:flex;justify-content:space-between;
+  padding:9px 18px;border-bottom:1px solid #151515;font-size:.8rem;}
+.ov-row:last-child{border:none;}
+.ov-row span:first-child{color:#444;letter-spacing:1px;}
+.ov-row span:last-child{color:#c9a84c;font-weight:700;}
+.btn-row{display:flex;gap:10px;width:100%;max-width:300px;}
+.ov-btn{
+  flex:1;padding:13px;border:none;font-size:.68rem;font-weight:900;
+  letter-spacing:3px;text-transform:uppercase;cursor:pointer;
+  clip-path:polygon(6px 0%,100% 0%,calc(100% - 6px) 100%,0% 100%);
+  transition:all .15s;
+}
+.ov-btn.p{background:#c9150a;color:#fff;}
+.ov-btn.p:hover{background:#e8150a;}
+.ov-btn.s{background:#1a1a1a;color:#777;border:1px solid #2a2a2a;}
+.ov-btn.s:hover{background:#222;color:#aaa;}
+
+/* Screen shake */
+.shake{animation:shake .3s ease;}
+@keyframes shake{
+  0%,100%{transform:translate(0,0);}
+  15%{transform:translate(-8px,3px) rotate(-.5deg);}
+  30%{transform:translate(7px,-4px) rotate(.5deg);}
+  45%{transform:translate(-5px,4px);}
+  60%{transform:translate(6px,-2px);}
+  75%{transform:translate(-3px,3px);}
+}
+</style>
+</head>
+<body>
+
+<!-- INTRO -->
+<div id="intro">
+  <canvas id="intro-canvas"></canvas>
+  <div class="intro-eyebrow">◆ Fight Night Championship ◆</div>
+  <div class="intro-title"><em>Монгол хэл</em>Fight Night</div>
+  <div class="intro-sub">8-р анги · Анги дэвших шалгалт</div>
+  <label class="name-label" for="name-input">◆ Тэмцэгчийн нэр</label>
+  <input id="name-input" type="text" maxlength="18" placeholder="Нэрээ бичнэ үү..." autocomplete="off"
+    oninput="document.getElementById('start-btn').disabled=this.value.trim().length<2"
+    onkeydown="if(event.key==='Enter'&&this.value.trim().length>=2)startGame()"/>
+  <button id="start-btn" disabled onclick="startGame()">⚡ ТЭМЦЭЛД ОРОХ</button>
+</div>
+
+<!-- GAME -->
+<div id="game-screen" style="display:none;flex-direction:column;height:100dvh;position:relative;">
+  <div id="hud">
+    <div class="hud-side">
+      <div class="hud-name blue" id="h-pname">TА</div>
+      <div class="hp-track"><div class="hp-fill blue" id="h-php" style="width:100%"></div></div>
+    </div>
+    <div class="hud-mid">
+      <div class="hud-round-lbl">ҮЕ</div>
+      <div class="hud-round-num" id="h-rnum">1</div>
+      <div class="hud-school-lbl" id="h-school">1-р сургууль</div>
+    </div>
+    <div class="hud-side right">
+      <div class="hp-track"><div class="hp-fill red" id="h-ehp" style="width:100%"></div></div>
+      <div class="hud-name red" id="h-ename">ДАЙСАН</div>
+    </div>
+  </div>
+  <canvas id="arena"></canvas>
+  <div id="timer-wrap"><div id="timer-fill"></div></div>
+  <div id="q-panel">
+    <div class="q-meta">
+      <span class="q-num-lbl" id="q-num">Асуулт 1/5</span>
+      <span class="q-topic-chip" id="q-topic">Дүрэм</span>
+    </div>
+    <div class="q-text-box">
+      <div id="q-text">...</div>
+      <div class="q-passage" id="q-passage"></div>
+    </div>
+    <div class="choices" id="choices"></div>
+    <div id="feedback"></div>
+    <button id="next-btn" onclick="nextQ()">ҮРГЭЛЖЛҮҮЛЭХ ▶</button>
+  </div>
+</div>
+
+<!-- ROUND CARD -->
+<div id="round-card">
+  <div class="rc-eyebrow">Дараагийн тулаан</div>
+  <div class="rc-num" id="rc-n">1</div>
+  <div class="rc-school" id="rc-s">1-р сургууль</div>
+  <div class="rc-vs-row">
+    <div class="rc-fn b" id="rc-p">ТА</div>
+    <div class="rc-vs">VS</div>
+    <div class="rc-fn r" id="rc-e">ДАЙСАН</div>
+  </div>
+</div>
+
+<!-- ROUND RESULT -->
+<div class="ov" id="ov-round">
+  <div class="ov-type">Үе дууслаа</div>
+  <div class="ov-verdict" id="ovr-v">ЯЛАЛТ</div>
+  <div class="ov-sub" id="ovr-s"></div>
+  <div class="ov-card" id="ovr-c"></div>
+  <div class="btn-row">
+    <button class="ov-btn p" id="ovr-next" onclick="nextRound()">ДАРААГИЙН ҮЕ ▶</button>
+    <button class="ov-btn s" onclick="goIntro()">БУЦАХ</button>
+  </div>
+</div>
+
+<!-- FINAL RESULT -->
+<div class="ov" id="ov-final">
+  <div class="ov-type" id="ovf-type">Тэмцээн дууслаа</div>
+  <div class="ov-verdict" id="ovf-v">АВАРГА</div>
+  <div class="ov-sub" id="ovf-s"></div>
+  <div class="ov-card" id="ovf-c"></div>
+  <div class="btn-row">
+    <button class="ov-btn p" onclick="restartGame()">ДАХИН ТУЛАЛДАХ</button>
+    <button class="ov-btn s" onclick="goIntro()">ГАРАХ</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+// ═══════════════════════════════════════════════════════
+//  QUESTION DATA  (from real 2024 Dornod aimag exams)
+// ═══════════════════════════════════════════════════════
+const ROUNDS=[
+{school:'1-р сургууль',q:[
+ {t:'Унших — Дэлхий',p:'Дэлхий бол огторгуйн уудамд эргэлдэж буй бөмбөрцөг хэлбэртэй хатуу биет юм. Дэлхийн хамгийн өргөн хэсгийг ороож байгаа шугамыг экватор гэж нэрлэнэ. Экваторын урт нь 40,000 орчим км.',
+  q:'Дэлхийн хамгийн өргөн хэсгийг ороож байгаа шугамыг юу гэж нэрлэдэг вэ?',
+  o:['Экватор','Меридиан','Тропик','Паралель'],a:0},
+ {t:'Унших — Дэлхий',p:'Хамгийн халуун газар нь Сахарын цөл бөгөөд энд +57.7 хэм хүртэл халж байжээ. Харин хамгийн хүйтэн газар нь Антарктид тив бөгөөд тэнд -88.3 хэм хүртэл хүйтэрдэг.',
+  q:'Дэлхийн хамгийн халуун газар хаана байдаг вэ?',
+  o:['Сахарын цөлд','Антарктидад','Арабын хойгт','Амазонд'],a:0},
+ {t:'Уран зохиол',
+  q:'Д.Пүрэвдоржийн "Хөх даалимбан тэрлэг" нь ямар төрлийн зохиол вэ?',
+  o:['Найраглал (поэм)','Өгүүллэг','Роман','Жүжиг'],a:0},
+ {t:'Уран зохиол',
+  q:'"Үрэгдсэнийг хүлээгч" зохиолд ямар сэдэв өрнөдөг вэ?',
+  o:['Дайнд алдагдсан хүнийг хүлээх','Байгаль хамгаалах','Хот байгуулах','Малчдын амьдрал'],a:0},
+ {t:'Зөв бичлэг',
+  q:'Дараах үгсийн аль нь зөв бичигдсэн бэ?',
+  o:['Уншдаг','Уншадаг','Уншудаг','Уншидаг'],a:0},
+]},
+{school:'2-р сургууль',q:[
+ {t:'Хэлц үг',
+  q:'"Хөл газар хүрэхгүй" хэлц үгийн утга юу вэ?',
+  o:['Маш их баярлаж цэнгэж байна','Замд явж байна','Хөл нь гэмтсэн','Газар алхаж чадахгүй'],a:0},
+ {t:'Хэлц үг',
+  q:'"Гар бариад бугуй барих" хэлц үгийн утга юу вэ?',
+  o:['Өгснөөс нэмж дахин авах','Гараа барилцан мэндлэх','Бугуйн цагийг барих','Найзтайгаа уулзах'],a:0},
+ {t:'Нийлмэл өгүүлбэр',
+  q:'"Хичээлээ сайн уншсан учраас шалгалтаа амжилттай өглөө" — ямар нийлмэл өгүүлбэр вэ?',
+  o:['Шалтгааны нийлмэл','Зорилгын нийлмэл','Нөхцөлийн нийлмэл','Цагийн нийлмэл'],a:0},
+ {t:'Нийлмэл үг',p:'Хөвсгөл нуур нь Долоон уул, Модотын шанаа, Салаа сарьдаг зэрэг нуурт тур орсон хагас арал булантай.',
+  q:'"Хагас арал" нь ямар нийлмэл үг вэ?',
+  o:['Хамжсан нийлмэл үг','Найрсан нийлмэл үг','Давтмал үг','Угсармал үг'],a:0},
+ {t:'Нийлмэл өгүүлбэр',
+  q:'"Олон жил найзалж байгаа болохоор бие биенийхээ заяг андахгүй" — эхний өгүүлбэрийг энгийн болгоход:',
+  o:['Тэд олон жил найзалж байна.','Тэд заяг андахгүй.','Тэд болохоор андахгүй.','Тэд жил жилд уулздаг.'],a:0},
+]},
+{school:'5-р сургууль',q:[
+ {t:'Үгийн аймаг',
+  q:'"Хурдан гүйв" өгүүлбэрт "хурдан" нь ямар үгийн аймагт хамаарах вэ?',
+  o:['Тэмдэг нэр','Нэр үг','Үйл үг','Дайвар үг'],a:0},
+ {t:'Өгүүлбэрийн гишүүд',
+  q:'"Нохой хуцав" өгүүлбэрт өгүүлэгдэхүүн нь аль үг вэ?',
+  o:['Нохой','Хуцав','Нохой хуцав','Хуц'],a:0},
+ {t:'Цэглэл тэмдэг',
+  q:'Дараахаас цэглэл тэмдэг зөв хэрэглэсэн өгүүлбэрийг олоорой.',
+  o:['Би ном, дэвтэр, харандаа авсан.','Би ном дэвтэр харандаа авсан.','Би, ном, дэвтэр, авсан.','Би ном. дэвтэр. харандаа авсан.'],a:0},
+ {t:'Дүрэм',
+  q:'"Бид" гэдэг нь хэдэн дэх биеийн төлөөний үг вэ?',
+  o:['Нэгдүгээр биеийн олон тоо','Хоёрдугаар биеийн олон тоо','Гуравдугаар биеийн олон тоо','Нэгдүгээр биеийн ганц тоо'],a:0},
+ {t:'Зөв бичлэг',
+  q:'Дараах үгсийн аль нь зөв бичигдсэн бэ?',
+  o:['Тэмдэглэл','Тэмдгэлэл','Тэмдэглал','Тэмдэгэлэл'],a:0},
+]},
+{school:'8-р сургууль',q:[
+ {t:'Нийлмэл үг',
+  q:'"Цагаан толгой" нь ямар нийлмэл үг вэ?',
+  o:['Найрсан нийлмэл үг','Хамжсан нийлмэл үг','Давтмал үг','Нийлэмж үг'],a:0},
+ {t:'Өгүүлбэрийн гишүүд',
+  q:'"Тэр маш хурдан гүйв" өгүүлбэрт "маш" нь ямар гишүүн вэ?',
+  o:['Тодотгол','Нэмэлт','Өгүүлэгдэхүүн','Өгүүлэхүүн'],a:0},
+ {t:'Уран зохиол',
+  q:'Монголын алдарт яруу найрагч, "Миний нутаг" шүлгийн зохиогч хэн бэ?',
+  o:['Д.Нацагдорж','Б.Явуухулан','С.Буяннэмэх','Ч.Лодойдамба'],a:0},
+ {t:'Дүрэм',
+  q:'Монгол хэлний үгийн аймгийн тоо хэд вэ?',
+  o:['10','6','8','12'],a:0},
+ {t:'Хэлц үг',
+  q:'"Чулуу шидсэн хол газар" хэлц үгийн утга юу вэ?',
+  o:['Маш ойрхон газар','Маш хол газар','Хязгааргүй алс','Хол уу ойр уу тодорхойгүй'],a:0},
+]},
+{school:'11-р сургууль',q:[
+ {t:'Зөв бичлэг',
+  q:'Дараахаас зөв бичигдсэн үгийг олоорой.',
+  o:['Үйлдвэрлэл','Үйлдвэрлал','Үйлдвэрлил','Үйлдвэрлул'],a:0},
+ {t:'Дүрэм',
+  q:'"Уншиж байна" нь ямар цагийн хэлбэр вэ?',
+  o:['Одоо цаг (явц)','Өнгөрсөн цаг','Ирээдүй цаг','Тушаалын хэлбэр'],a:0},
+ {t:'Өгүүлбэрийн гишүүд',
+  q:'"Гэрт байна" өгүүлбэрт "гэрт" нь ямар нөхцөлтэй вэ?',
+  o:['Байршлын нөхцөл (-т/-д)','Гарах нөхцөл (-аас)','Зорих нөхцөл (-руу)','Хамтын нөхцөл (-тай)'],a:0},
+ {t:'Нийлмэл өгүүлбэр',
+  q:'"Нар гарахад бид мордов" — ямар нийлмэл өгүүлбэр вэ?',
+  o:['Цагийн нийлмэл','Шалтгааны нийлмэл','Нөхцөлийн нийлмэл','Зорилгын нийлмэл'],a:0},
+ {t:'Уран зохиол',
+  q:'Монгол уран зохиолын сонгодог бүтээл "Хөх зэгс"-ийг хэн бичсэн вэ?',
+  o:['Ч.Лодойдамба','Д.Нацагдорж','Б.Явуухулан','С.Буяннэмэх'],a:0},
+]},
+{school:'12-р сургууль',q:[
+ {t:'Зөв бичлэг',
+  q:'Дараахаас зөв бичигдсэн үгийг олоорой.',
+  o:['Хийхгүй','Хийхнүй','Хийхгүйч','Хийххгүй'],a:0},
+ {t:'Нийлмэл үг',
+  q:'"Эх орон" нь ямар нийлмэл үг вэ?',
+  o:['Найрсан нийлмэл үг','Хамжсан нийлмэл үг','Давтмал үг','Угсармал үг'],a:0},
+ {t:'Дүрэм',
+  q:'"Гурав дахь" нь ямар тоо нэр вэ?',
+  o:['Дараалын тоо нэр','Тоолох тоо нэр','Хуваарийн тоо нэр','Хэмжигдэхүүний тоо'],a:0},
+ {t:'Хэлц үг',
+  q:'"Нүд алдах" хэлц үгийн утга юу вэ?',
+  o:['Мартах, анхаарлаа алдах','Нүдний харааг алдах','Унтах','Алдаа гаргах'],a:0},
+ {t:'Уран зохиол',
+  q:'"Талын дуун", "Нутгаа санасан дуу" зохиолуудыг хэн бичсэн вэ?',
+  o:['Д.Нацагдорж','Л.Вандан','С.Буяннэмэх','Г.Мэнд-Ооёо'],a:0},
+]},
+{school:'Хан-Уул',q:[
+ {t:'Зөв бичлэг',
+  q:'Дараахаас зөв бичигдсэн үгийг олоорой.',
+  o:['Хамтарсан','Хамтрасан','Хамтарасан','Хамтарсон'],a:0},
+ {t:'Өгүүлбэрийн гишүүд',
+  q:'"Аав өчигдөр ирсэн" өгүүлбэрт "өчигдөр" нь ямар гишүүн вэ?',
+  o:['Тойм нэмэлт (цаг)','Тодотгол','Шууд нэмэлт','Өгүүлэгдэхүүн'],a:0},
+ {t:'Хэлц үг',
+  q:'"Амаа хуйлах" хэлц үгийн утга юу вэ?',
+  o:['Их ярих, зогсолтгүй ярих','Амаа аниах','Идэх','Дуулах'],a:0},
+ {t:'Дүрэм',
+  q:'Монгол кирилл цагаан толгойд хэдэн үсэг байдаг вэ?',
+  o:['35','26','33','30'],a:0},
+ {t:'Нийлмэл өгүүлбэр',
+  q:'"Борооны дараа нар гарав" — ямар өгүүлбэр вэ?',
+  o:['Энгийн өгүүлбэр','Хамаарсан нийлмэл','Жагсаасан нийлмэл','Эсрэг нийлмэл'],a:0},
+]},
+{school:'Баян-Уул',q:[
+ {t:'Нийлмэл өгүүлбэр',
+  q:'"Чи сайн суралцвал шагнал авах болно" — ямар нийлмэл өгүүлбэр вэ?',
+  o:['Нөхцөлийн нийлмэл','Шалтгааны нийлмэл','Цагийн нийлмэл','Зорилгын нийлмэл'],a:0},
+ {t:'Хэлц үг',
+  q:'"Нүд алдах" хэлц үгийн утга юу вэ?',
+  o:['Мартах, анхаарлаа алдах','Нүдний харааг алдах','Унтах','Алдаа гаргах'],a:0},
+ {t:'Үгийн аймаг',
+  q:'"Сайхан" гэдэг үг ямар үгийн аймагт хамаарах вэ?',
+  o:['Тэмдэг нэр','Нэр үг','Үйл үг','Байдлын үг'],a:0},
+ {t:'Зөв бичлэг',
+  q:'Дараахаас зөв бичигдсэн үгийг олоорой.',
+  o:['Агуулах','Агулах','Агуолах','Агуулхаа'],a:0},
+ {t:'Дүрэм',
+  q:'"Тэр" гэдэг нь хэдэн дэх биеийн төлөөний үг вэ?',
+  o:['Гуравдугаар биеийн ганц тоо','Нэгдүгээр биеийн олон тоо','Хоёрдугаар биеийн олон тоо','Гуравдугаар биеийн олон тоо'],a:0},
+]},
+{school:'Дашбалбар',q:[
+ {t:'Өгүүлбэрийн гишүүд',
+  q:'"Сайхан байдал" гэдэгт "сайхан" нь ямар гишүүн вэ?',
+  o:['Тодотгол','Өгүүлэхүүн','Нэмэлт','Өгүүлэгдэхүүн'],a:0},
+ {t:'Нийлмэл үг',
+  q:'"Өглөөний цай" нь ямар нийлмэл үг вэ?',
+  o:['Хамжсан нийлмэл үг','Найрсан нийлмэл үг','Давтмал үг','Угсармал үг'],a:0},
+ {t:'Хэлц үг',
+  q:'"Гар гишгэх" хэлц үгийн утга юу вэ?',
+  o:['Ажилд туслах, дэмжих','Гараараа алхах','Гараа гишгэх','Ажиллах'],a:0},
+ {t:'Зөв бичлэг',
+  q:'Дараахаас зөв бичигдсэн үгийг олоорой.',
+  o:['Тэмүүлэл','Тэмүүлал','Тэмуулэл','Тэмүулэл'],a:0},
+ {t:'Дүрэм',
+  q:'"Хурдан" гэдэг нь ямар үгийн аймаг вэ?',
+  o:['Тэмдэг нэр','Нэр үг','Үйл үг','Дайвар үг'],a:0},
+]},
+{school:'Цагаан-Овоо',q:[
+ {t:'Нийлмэл өгүүлбэр',
+  q:'"Эрт босвол зам ол, эрт суравч мэдлэг ол" — ямар нийлмэл өгүүлбэр вэ?',
+  o:['Нөхцөлийн нийлмэл','Шалтгааны нийлмэл','Жагсаасан нийлмэл','Цагийн нийлмэл'],a:0},
+ {t:'Өгүүлбэрийн гишүүд',
+  q:'"Тэр хурдан гүйжээ" өгүүлбэрт өгүүлэхүүн нь аль үг вэ?',
+  o:['Гүйжээ','Тэр','Хурдан','Хурдан гүйжээ'],a:0},
+ {t:'Хэлц үг',
+  q:'"Нутагтаа ус нэмэх" хэлц үгийн утга юу вэ?',
+  o:['Нутгийнхаа нэр хүндийг өргөх','Нутагтаа ус авчрах','Нутагтаа буцах','Нутгаа хайрлах'],a:0},
+ {t:'Уран зохиол',
+  q:'Монголын анхны роман гэж аль зохиолыг нэрлэдэг вэ?',
+  o:['"Тавдугаар хүний тухай домог"','"Жамьяны гурван хөвгүүн"','"Хаврын хөгжим"','"Нулимсны хөндий"'],a:0},
+ {t:'Зөв бичлэг',
+  q:'Дараахаас зөв бичигдсэн үгийг олоорой.',
+  o:['Тэмдэглэл','Тэмдгэлэл','Тэмдэглал','Тэмдэгэлэл'],a:0},
+]},
+];
+
+// ═══════════════════════════════════════════════════════
+//  CANVAS ENGINE
+// ═══════════════════════════════════════════════════════
+const cvs = document.getElementById('arena');
+const ctx = cvs.getContext('2d');
+
+let W, H, GY; // canvas dims + ground Y
+
+function resizeCanvas(){
+  const gs = document.getElementById('game-screen');
+  W = cvs.width = cvs.offsetWidth;
+  // Arena = ~52% of screen height
+  const arenaH = Math.round(window.innerHeight * 0.52);
+  H = cvs.height = arenaH;
+  GY = H * 0.88;
+}
+
+// ── Crowd ──────────────────────────────────
+const crowdPeople = [];
+function buildCrowd(){
+  crowdPeople.length = 0;
+  const rows = 5;
+  for(let r=0;r<rows;r++){
+    const y = H * 0.05 + r * H * 0.12;
+    const n = 20 + r * 4;
+    for(let i=0;i<n;i++){
+      const hue = Math.random()*360;
+      crowdPeople.push({
+        x: (i/(n-1)) * W,
+        y,
+        r: 4 + r * 1.5,
+        hue,
+        phase: Math.random()*Math.PI*2,
+        arm: Math.random() < 0.15, // raised arm
+        armPhase: Math.random()*Math.PI*2,
+      });
+    }
+  }
+}
+
+function drawCrowd(t){
+  for(const p of crowdPeople){
+    const wave = Math.sin(t * 1.8 + p.phase) * 1.5;
+    // Head
+    ctx.fillStyle = `hsl(${p.hue},20%,${10 + Math.random()*2}%)`;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y + wave, p.r, 0, Math.PI*2);
+    ctx.fill();
+    // Body
+    ctx.fillStyle = `hsl(${p.hue},30%,8%)`;
+    ctx.fillRect(p.x-p.r*0.7, p.y+p.r+wave, p.r*1.4, p.r*2.5);
+    // Phone (random bright dots)
+    if(Math.random() < 0.003){
+      ctx.fillStyle = 'rgba(255,255,220,.6)';
+      ctx.fillRect(p.x-3, p.y+wave-8, 5, 7);
+    }
+    // Raised arm
+    if(p.arm){
+      const aw = Math.sin(t * 2.4 + p.armPhase) * 10;
+      ctx.strokeStyle = `hsl(${p.hue},20%,15%)`;
+      ctx.lineWidth = p.r * 0.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y+p.r+wave);
+      ctx.lineTo(p.x - 5 + aw, p.y - p.r * 2.5 + wave);
+      ctx.stroke();
+    }
+  }
+}
+
+// ── Ring ───────────────────────────────────
+function drawRing(){
+  const cx = W/2, bot = GY + 18, top = H*0.22;
+  const bw = W * 0.92, tw = W * 0.55;
+  // Ring apron (canvas mat)
+  const grad = ctx.createLinearGradient(cx, top, cx, bot);
+  grad.addColorStop(0, '#b0a080');
+  grad.addColorStop(0.3, '#d4c898');
+  grad.addColorStop(1, '#c0b080');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(cx-bw/2, bot);
+  ctx.lineTo(cx+bw/2, bot);
+  ctx.lineTo(cx+tw/2, top);
+  ctx.lineTo(cx-tw/2, top);
+  ctx.closePath();
+  ctx.fill();
+
+  // Mat lines (perspective)
+  ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+  ctx.lineWidth = 1;
+  for(let i=1;i<8;i++){
+    const frac = i/8;
+    const y = top + (bot-top)*frac;
+    const hw = (tw + (bw-tw)*frac)/2;
+    ctx.beginPath();
+    ctx.moveTo(cx-hw, y);
+    ctx.lineTo(cx+hw, y);
+    ctx.stroke();
+  }
+  // Center logo circle
+  const cy2 = top + (bot-top)*0.55;
+  ctx.strokeStyle = 'rgba(0,0,0,0.06)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy2, tw*0.28, (bot-top)*0.18, 0, 0, Math.PI*2);
+  ctx.stroke();
+
+  // Ring edge (far side)
+  ctx.strokeStyle = '#8a7a50';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(cx-tw/2, top);
+  ctx.lineTo(cx+tw/2, top);
+  ctx.stroke();
+
+  // Corner posts
+  const posts=[
+    {x:cx-bw/2-8, y:bot, tx:cx-tw/2-5, ty:top},
+    {x:cx+bw/2+8, y:bot, tx:cx+tw/2+5, ty:top},
+  ];
+  for(const po of posts){
+    // Post (vertical cylinder illusion)
+    const pg = ctx.createLinearGradient(po.x-6,0,po.x+6,0);
+    pg.addColorStop(0,'#555');pg.addColorStop(.4,'#ccc');pg.addColorStop(1,'#666');
+    ctx.fillStyle = pg;
+    ctx.beginPath();
+    ctx.roundRect(po.x-5, po.ty-20, 10, po.y-po.ty+20, 3);
+    ctx.fill();
+    ctx.fillStyle = '#c9a84c';
+    ctx.beginPath();
+    ctx.ellipse(po.x, po.ty-20, 6, 4, 0, 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  // Ropes (3 ropes, perspective)
+  const ropeColors = ['#c9a84c','#4af','#e22'];
+  for(let r=0;r<3;r++){
+    const yFrac = 0.18 + r*0.22;
+    const ry = top + (bot-top)*yFrac - (bot-top)*0.28;
+    const hw = (tw + (bw-tw)*yFrac)/2 + (bw-tw)*0.12;
+    ctx.strokeStyle = ropeColors[r];
+    ctx.lineWidth = 2.5 - r*0.4;
+    ctx.lineCap = 'butt';
+    // Left rope
+    ctx.beginPath();
+    ctx.moveTo(cx-tw/2, top + (ry-top)*0.5);
+    ctx.quadraticCurveTo(cx-hw*0.5, ry+4, cx-hw, ry+8);
+    ctx.stroke();
+    // Right rope
+    ctx.beginPath();
+    ctx.moveTo(cx+tw/2, top + (ry-top)*0.5);
+    ctx.quadraticCurveTo(cx+hw*0.5, ry+4, cx+hw, ry+8);
+    ctx.stroke();
+  }
+}
+
+// ── Lighting ───────────────────────────────
+function drawLighting(){
+  // Main spotlight from above
+  const sg = ctx.createRadialGradient(W/2, 0, 0, W/2, H*0.5, W*0.55);
+  sg.addColorStop(0, 'rgba(255,240,200,0.14)');
+  sg.addColorStop(1, 'transparent');
+  ctx.fillStyle = sg;
+  ctx.fillRect(0, 0, W, H);
+  // Side color fills
+  const lg = ctx.createLinearGradient(0,0,W,0);
+  lg.addColorStop(0, 'rgba(60,120,220,0.04)');
+  lg.addColorStop(0.5, 'transparent');
+  lg.addColorStop(1, 'rgba(220,30,30,0.04)');
+  ctx.fillStyle = lg;
+  ctx.fillRect(0, 0, W, H);
+}
+
+// ── Fighter ────────────────────────────────
+// Poses: each key = [dx_from_center, dy_from_ground]
+// Fighter faces RIGHT by default (player). Enemy is mirrored.
+const GUARD = {
+  lFoot:[-20,0], rFoot:[18,0],
+  lHeel:[-30,0], rHeel:[6,0],
+  lKnee:[-14,44], rKnee:[16,47],
+  lHip:[-7,82],  rHip:[9,80],
+  pelvis:[1,81],  chest:[-2,120],
+  lShoulder:[-15,122], rShoulder:[16,120],
+  neck:[0,132], head:[-1,148],
+  lElbow:[-4,136], lFist:[4,148], // back arm (near chin)
+  rElbow:[30,118], rFist:[44,108], // front arm guard
+};
+const CROSS = {
+  ...GUARD,
+  chest:[4,118], lShoulder:[-12,118], rShoulder:[18,116],
+  neck:[2,130], head:[2,146],
+  rElbow:[52,116], rFist:[82,112], // fully extended
+  lElbow:[-10,130], lFist:[-2,144], // back arm pulls back
+};
+const JAB = {
+  ...GUARD,
+  lElbow:[20,132], lFist:[52,130],
+  rElbow:[28,116], rFist:[42,106],
+};
+const HIT = {
+  ...GUARD,
+  head:[-10,144], neck:[-4,131],
+  chest:[-7,117], lShoulder:[-18,119], rShoulder:[12,117],
+  lElbow:[-8,128], lFist:[0,138],
+  rElbow:[28,112], rFist:[40,102],
+};
+const BLOCK = {
+  ...GUARD,
+  lElbow:[-2,138], lFist:[12,148],
+  rElbow:[18,132], rFist:[8,148],
+};
+const KO_MID = {
+  lFoot:[-15,0], rFoot:[22,0],
+  lHeel:[-28,0], rHeel:[10,0],
+  lKnee:[-10,30], rKnee:[20,34],
+  lHip:[-3,58],  rHip:[12,55],
+  pelvis:[5,56],  chest:[-8,90],
+  lShoulder:[-18,92], rShoulder:[8,88],
+  neck:[-5,102], head:[-12,116],
+  lElbow:[-22,82], lFist:[-28,68],
+  rElbow:[4,76],  rFist:[10,60],
+};
+const KO_DOWN = {
+  lFoot:[0,0], rFoot:[30,0],
+  lHeel:[-12,0], rHeel:[18,0],
+  lKnee:[8,18], rKnee:[28,22],
+  lHip:[15,40], rHip:[28,36],
+  pelvis:[22,38], chest:[5,62],
+  lShoulder:[-4,64], rShoulder:[16,60],
+  neck:[8,72], head:[20,80],
+  lElbow:[-10,52], lFist:[-16,38],
+  rElbow:[12,50], rFist:[18,36],
+};
+
+function lerpPose(a,b,t){
+  const r={};
+  for(const k of Object.keys(a)){
+    r[k]=[a[k][0]+(b[k][0]-a[k][0])*t, a[k][1]+(b[k][1]-a[k][1])*t];
+  }
+  return r;
+}
+
+function ease(t){return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;}
+
+class Fighter {
+  constructor(side, uc, sc, gc){
+    this.side = side; // 'left'|'right'
+    this.uc = uc; // uniform color
+    this.sc = sc; // skin color
+    this.gc = gc; // glove color
+    this.hp = 100;
+    this.bobT = Math.random()*Math.PI*2;
+    this.state = 'idle';
+    this.animT = 0; this.animDur = 1;
+    this.onDone = null;
+    this.flash = 0; // white flash amount 0-1
+    this.shakeX = 0;
+  }
+  setState(s, dur, cb){
+    this.state=s; this.animT=0; this.animDur=dur||0.35;
+    this.onDone=cb||null;
+  }
+  update(dt){
+    this.bobT += dt*2.4;
+    if(this.state!=='idle'){
+      this.animT = Math.min(this.animT+dt/this.animDur, 1);
+      if(this.animT>=1){
+        if(this.onDone)this.onDone();
+        this.state='idle'; this.animT=0; this.onDone=null;
+      }
+    }
+    this.flash = Math.max(0, this.flash - dt*4);
+    this.shakeX *= 0.7;
+  }
+  getPose(){
+    const bob = Math.sin(this.bobT)*3;
+    const g = {...GUARD};
+    for(const k of Object.keys(g)){g[k]=[g[k][0], g[k][1]+bob];}
+    if(this.state==='idle') return g;
+    const t = ease(this.animT);
+    if(this.state==='cross') return lerpPose(t<.5?g:CROSS, t<.5?CROSS:g, t<.5?t*2:(t-.5)*2);
+    if(this.state==='jab')   return lerpPose(t<.5?g:JAB,   t<.5?JAB:g,   t<.5?t*2:(t-.5)*2);
+    if(this.state==='hit')   return lerpPose(t<.5?g:HIT,   t<.5?HIT:g,   t<.5?t*2:(t-.5)*2);
+    if(this.state==='block') return lerpPose(t<.5?g:BLOCK, t<.5?BLOCK:g, t<.5?t*2:(t-.5)*2);
+    if(this.state==='ko1')   return lerpPose(g, KO_MID, t);
+    if(this.state==='ko2')   return lerpPose(KO_MID, KO_DOWN, t);
+    if(this.state==='down')  return KO_DOWN;
+    return g;
+  }
+  draw(bx, gy){
+    const pose = this.getPose();
+    const f = this.side==='left' ? 1 : -1; // facing
+    const sc = Math.min(H, 200) / 175;
+    const cx = bx + this.shakeX;
+    const py = (j)=> gy - pose[j][1]*sc;
+    const px = (j)=> cx + pose[j][0]*f*sc;
+    const lw = (w)=> w*sc;
+
+    // Shadow
+    ctx.save();
+    ctx.translate(lw(5), lw(4));
+    ctx.globalAlpha=0.3;
+    this._drawBody(ctx, pose, cx, gy, f, sc, '#000','#000','#000');
+    ctx.restore();
+
+    ctx.globalAlpha=1;
+    this._drawBody(ctx, pose, cx, gy, f, sc, this.uc, this.sc, this.gc);
+
+    // Hit flash
+    if(this.flash>0){
+      ctx.globalAlpha = this.flash*0.6;
+      this._drawBody(ctx, pose, cx, gy, f, sc, '#fff','#fff','#fff');
+      ctx.globalAlpha=1;
+    }
+  }
+  _drawBody(ctx, pose, bx, gy, f, sc, uc, sk, gc){
+    const py = (j)=> gy - pose[j][1]*sc;
+    const px = (j)=> bx + pose[j][0]*f*sc;
+    const lw = (w)=> w*sc;
+
+    const seg=(x1,y1,x2,y2,w,c)=>{
+      ctx.strokeStyle=c; ctx.lineWidth=lw(w); ctx.lineCap='round';
+      ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+    };
+    const circ=(x,y,r,c)=>{
+      ctx.fillStyle=c; ctx.beginPath();
+      ctx.arc(x,y,lw(r),0,Math.PI*2); ctx.fill();
+    };
+    const glove=(x,y,r,c)=>{
+      // Glove body
+      ctx.fillStyle=c; ctx.beginPath();
+      ctx.arc(x,y,lw(r),0,Math.PI*2); ctx.fill();
+      // Lace detail
+      ctx.strokeStyle='rgba(0,0,0,.35)'; ctx.lineWidth=lw(1);
+      ctx.beginPath();
+      ctx.moveTo(x-lw(r*.5),y-lw(r*.3));
+      ctx.lineTo(x+lw(r*.5),y-lw(r*.3));
+      ctx.stroke();
+      // Thumb bump
+      ctx.fillStyle=this._lighten(c,20); ctx.beginPath();
+      ctx.arc(x+f*lw(r*.6), y-lw(r*.4), lw(r*.4), 0, Math.PI*2); ctx.fill();
+      // Highlight
+      ctx.fillStyle='rgba(255,255,255,.15)'; ctx.beginPath();
+      ctx.arc(x-f*lw(r*.25), y-lw(r*.25), lw(r*.4), 0, Math.PI*2); ctx.fill();
+    };
+
+    // BACK LEG
+    seg(px('rHip'),py('rHip'), px('rKnee'),py('rKnee'), 15, uc);
+    seg(px('rKnee'),py('rKnee'), px('rFoot'),py('rFoot'), 12, uc);
+    // Back shoe
+    ctx.fillStyle='#111';
+    ctx.beginPath();
+    ctx.ellipse(px('rFoot'), py('rFoot')+lw(5), lw(13), lw(6), 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // BACK ARM (near chin)
+    seg(px('lShoulder'),py('lShoulder'), px('lElbow'),py('lElbow'), 11, sk);
+    seg(px('lElbow'),py('lElbow'), px('lFist'),py('lFist'), 9, sk);
+    glove(px('lFist'),py('lFist'), 11, this._darken(gc,15));
+
+    // TORSO
+    ctx.fillStyle=uc;
+    ctx.beginPath();
+    ctx.moveTo(px('lHip'), py('lHip'));
+    ctx.lineTo(px('rHip'), py('rHip'));
+    ctx.lineTo(px('rShoulder'), py('rShoulder'));
+    ctx.lineTo(px('lShoulder'), py('lShoulder'));
+    ctx.closePath(); ctx.fill();
+    // Muscle line
+    ctx.strokeStyle=this._darken(uc,20); ctx.lineWidth=lw(1.5); ctx.lineCap='butt';
+    ctx.beginPath();
+    ctx.moveTo(px('pelvis'),py('pelvis'));
+    ctx.lineTo(bx + f * sc * (-1), gy - (pose.pelvis[1]+38)*sc);
+    ctx.stroke();
+    // Shorts
+    ctx.fillStyle=this._darken(uc,25);
+    ctx.beginPath();
+    ctx.moveTo(px('lHip'),py('lHip'));
+    ctx.lineTo(px('rHip'),py('rHip'));
+    ctx.lineTo(px('rKnee'),py('rKnee')+lw(6));
+    ctx.lineTo(px('lKnee'),py('lKnee')+lw(6));
+    ctx.closePath(); ctx.fill();
+
+    // FRONT LEG
+    seg(px('lHip'),py('lHip'), px('lKnee'),py('lKnee'), 17, uc);
+    seg(px('lKnee'),py('lKnee'), px('lFoot'),py('lFoot'), 14, uc);
+    ctx.fillStyle='#111';
+    ctx.beginPath();
+    ctx.ellipse(px('lFoot'), py('lFoot')+lw(5), lw(15), lw(6), 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // NECK
+    seg(px('neck'),py('neck'), px('head'),py('head'), 10, sk);
+
+    // HEAD
+    // Headgear (colored top)
+    ctx.fillStyle=uc;
+    ctx.beginPath();
+    ctx.arc(px('head'), py('head'), lw(21), Math.PI+0.4, -0.4, false);
+    ctx.fill();
+    // Face
+    ctx.fillStyle=sk;
+    ctx.beginPath();
+    ctx.arc(px('head'), py('head'), lw(18), 0, Math.PI*2);
+    ctx.fill();
+    // Forehead protector
+    ctx.fillStyle=this._darken(uc,10);
+    ctx.fillRect(px('head')-lw(10), py('head')-lw(20), lw(20), lw(8));
+    // Chin guard
+    ctx.fillStyle=uc;
+    ctx.beginPath();
+    ctx.arc(px('head'), py('head')+lw(12), lw(10), 0.2, Math.PI-0.2, false);
+    ctx.fill();
+    // Eye
+    ctx.fillStyle='#000';
+    ctx.beginPath();
+    ctx.arc(px('head')+f*lw(6), py('head')-lw(4), lw(3.5), 0, Math.PI*2);
+    ctx.fill();
+    // Eye white
+    ctx.fillStyle='rgba(255,255,255,.6)';
+    ctx.beginPath();
+    ctx.arc(px('head')+f*lw(5.5), py('head')-lw(4.5), lw(1.5), 0, Math.PI*2);
+    ctx.fill();
+    // Nose
+    ctx.fillStyle=this._darken(sk,15);
+    ctx.beginPath();
+    ctx.arc(px('head')+f*lw(12), py('head')+lw(2), lw(3), 0, Math.PI*2);
+    ctx.fill();
+
+    // FRONT ARM
+    seg(px('rShoulder'),py('rShoulder'), px('rElbow'),py('rElbow'), 13, sk);
+    seg(px('rElbow'),py('rElbow'), px('rFist'),py('rFist'), 11, sk);
+    glove(px('rFist'),py('rFist'), 13, gc);
+  }
+  _lighten(hex,amt){
+    let c=parseInt(hex.slice(1),16);
+    let r=Math.min(255,((c>>16)&255)+amt);
+    let g=Math.min(255,((c>>8)&255)+amt);
+    let b=Math.min(255,(c&255)+amt);
+    return `rgb(${r},${g},${b})`;
+  }
+  _darken(hex,amt){return this._lighten(hex,-amt);}
+}
+
+// ── Particles ──────────────────────────────
+const particles=[];
+function spawnHit(x,y,isRight){
+  for(let i=0;i<20;i++){
+    const a=Math.random()*Math.PI*2;
+    const spd=1+Math.random()*6;
+    particles.push({
+      x,y,
+      vx:Math.cos(a)*spd*(isRight?.5:1),
+      vy:Math.sin(a)*spd-3,
+      life:1, decay:.04+Math.random()*.06,
+      r:1+Math.random()*3,
+      color:`hsl(${20+Math.random()*20},90%,${55+Math.random()*25}%)`,
+    });
+  }
+}
+function updateParticles(){
+  for(let i=particles.length-1;i>=0;i--){
+    const p=particles[i];
+    p.x+=p.vx; p.y+=p.vy; p.vy+=0.25;
+    p.life-=p.decay;
+    if(p.life<=0) particles.splice(i,1);
+  }
+}
+function drawParticles(){
+  for(const p of particles){
+    ctx.globalAlpha=p.life;
+    ctx.fillStyle=p.color;
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fill();
+  }
+  ctx.globalAlpha=1;
+}
+
+// ── Impact text ────────────────────────────
+const floaters=[];
+function spawnText(x,y,txt,col){
+  floaters.push({x,y,txt,col,life:1,vy:-2.5});
+}
+function drawFloaters(){
+  for(const f of floaters){
+    ctx.globalAlpha=f.life;
+    ctx.fillStyle=f.col;
+    ctx.font=`900 ${Math.round(H*0.065)}px 'Arial Narrow',Arial`;
+    ctx.textAlign='center';
+    ctx.fillText(f.txt,f.x,f.y);
+  }
+  ctx.globalAlpha=1; ctx.textAlign='left';
+}
+function updateFloaters(){
+  for(let i=floaters.length-1;i>=0;i--){
+    const f=floaters[i];
+    f.y+=f.vy; f.life-=0.03;
+    if(f.life<=0) floaters.splice(i,1);
+  }
+}
+
+// ── Main render loop ──────────────────────
+let player, enemy;
+let lastTime=0, gameTime=0;
+let rAF=null;
+
+function buildFighters(){
+  player = new Fighter('left','#1a4488','#c4955a','#1a4488');
+  enemy  = new Fighter('right','#881414','#b08060','#881414');
+}
+
+function renderFrame(ts){
+  rAF = requestAnimationFrame(renderFrame);
+  const dt = Math.min((ts-lastTime)/1000, .05);
+  lastTime=ts; gameTime+=dt;
+
+  // Update
+  if(player) player.update(dt);
+  if(enemy)  enemy.update(dt);
+  updateParticles();
+  updateFloaters();
+
+  // Clear
+  ctx.clearRect(0,0,W,H);
+
+  // Background
+  const bg = ctx.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0,'#080808');
+  bg.addColorStop(0.5,'#0f0a05');
+  bg.addColorStop(1,'#1a1510');
+  ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+
+  // Crowd
+  drawCrowd(gameTime);
+  // Lighting
+  drawLighting();
+  // Ring
+  drawRing();
+
+  // Fighters
+  if(player&&enemy){
+    const pX = W*0.27, eX = W*0.73;
+    enemy.draw(eX, GY);
+    player.draw(pX, GY);
+  }
+
+  // Particles & text
+  drawParticles();
+  drawFloaters();
+}
+
+function stopRender(){ if(rAF){cancelAnimationFrame(rAF);rAF=null;} }
+function startRender(){ if(!rAF){ lastTime=performance.now(); rAF=requestAnimationFrame(renderFrame); } }
+
+// ── Intro canvas (animated arena preview) ─
+(function(){
+  const ic=document.getElementById('intro-canvas');
+  const ix=ic.getContext('2d');
+  let t=0;
+  function frame(){
+    ic.width=ic.offsetWidth; ic.height=ic.offsetHeight;
+    const iw=ic.width, ih=ic.height;
+    const bg=ix.createLinearGradient(0,0,0,ih);
+    bg.addColorStop(0,'#050505'); bg.addColorStop(1,'#0a0a0a');
+    ix.fillStyle=bg; ix.fillRect(0,0,iw,ih);
+    // Crowd silhouettes
+    for(let i=0;i<60;i++){
+      const x=(i/59)*iw;
+      const y=ih*0.1 + Math.sin(t*1.5+i*.4)*8 + (i%3)*ih*.08;
+      ix.fillStyle=`rgba(20,20,20,${0.3+Math.sin(t+i)*.1})`;
+      ix.beginPath(); ix.arc(x,y,3+i%3,0,Math.PI*2); ix.fill();
+    }
+    // Spotlight
+    const sg=ix.createRadialGradient(iw/2,0,0,iw/2,ih*.6,iw*.5);
+    sg.addColorStop(0,'rgba(255,220,150,.08)'); sg.addColorStop(1,'transparent');
+    ix.fillStyle=sg; ix.fillRect(0,0,iw,ih);
+    t+=0.016;
+    requestAnimationFrame(frame);
+  }
+  frame();
+})();
+
+// ═══════════════════════════════════════════════════════
+//  GAME STATE
+// ═══════════════════════════════════════════════════════
+let playerName='', roundIdx=0, qIdx=0;
+let pHP=100, eHP=100, pScore=0, totalCorrect=0, totalWrong=0, pWins=0;
+let answered=false, timerH=null, timeLeft=0;
+let selectedRounds=[];
+const TOTAL_ROUNDS=5, TIMER=20, DMG_PLAYER=20, DMG_ENEMY=15;
+
+function startGame(){
+  playerName=document.getElementById('name-input').value.trim().toUpperCase()||'ТА';
+  // Pick random rounds
+  selectedRounds=[...ROUNDS].sort(()=>Math.random()-.5).slice(0,TOTAL_ROUNDS);
+  roundIdx=0; pScore=0; totalCorrect=0; totalWrong=0; pWins=0;
+  document.getElementById('intro').style.display='none';
+  document.getElementById('game-screen').style.display='flex';
+  // Setup canvas
+  resizeCanvas(); buildCrowd(); buildFighters(); startRender();
+  showRoundCard(0);
+}
+
+function showRoundCard(idx){
+  const r=selectedRounds[idx];
+  document.getElementById('rc-n').textContent=idx+1;
+  document.getElementById('rc-s').textContent=r.school;
+  document.getElementById('rc-p').textContent=playerName;
+  document.getElementById('rc-e').textContent=r.school;
+  const rc=document.getElementById('round-card');
+  rc.style.display='flex';
+  // Animate numbers
+  rc.querySelectorAll('.rc-num,.rc-school,.rc-vs-row').forEach((el,i)=>{
+    el.style.opacity='0';
+    setTimeout(()=>{ el.style.transition='opacity .4s'; el.style.opacity='1'; }, 80+i*150);
+  });
+  setTimeout(()=>{
+    rc.style.display='none';
+    startRound(idx);
+  }, 2400);
+}
+
+function startRound(idx){
+  const r=selectedRounds[idx];
+  pHP=100; eHP=100; qIdx=0;
+  updateHP();
+  document.getElementById('h-rnum').textContent=idx+1;
+  document.getElementById('h-school').textContent=r.school;
+  document.getElementById('h-pname').textContent=playerName;
+  document.getElementById('h-ename').textContent=r.school;
+  player.hp=100; enemy.hp=100;
+  player.state='idle'; enemy.state='idle';
+  loadQ();
+}
+
+function loadQ(){
+  answered=false; clearTimer();
+  const r=selectedRounds[roundIdx];
+  const q=r.q[qIdx];
+  document.getElementById('q-num').textContent=`${r.school} · Асуулт ${qIdx+1}/${r.q.length}`;
+  document.getElementById('q-topic').textContent=q.t;
+  document.getElementById('q-text').textContent=q.q;
+  const pass=document.getElementById('q-passage');
+  if(q.p){ pass.textContent='📄 '+q.p; pass.style.display='block'; }
+  else { pass.style.display='none'; }
+  // Shuffle choices
+  const idxs=[0,1,2,3].sort(()=>Math.random()-.5);
+  const ch=document.getElementById('choices');
+  ch.innerHTML='';
+  idxs.forEach((orig,pos)=>{
+    const b=document.createElement('button');
+    b.className='choice';
+    b.innerHTML=`<span class="ltr">${['А','Б','В','Г'][pos]}</span>${q.o[orig]}`;
+    b.onclick=()=>pick(b, orig===q.a);
+    ch.appendChild(b);
+  });
+  const fb=document.getElementById('feedback');
+  fb.className='feedback'; fb.textContent='';
+  document.getElementById('next-btn').style.display='none';
+  startTimer();
+}
+
+function startTimer(){
+  timeLeft=TIMER;
+  const fill=document.getElementById('timer-fill');
+  fill.style.width='100%'; fill.style.background='#c9a84c';
+  timerH=setInterval(()=>{
+    timeLeft-=.1;
+    const pct=Math.max(0,(timeLeft/TIMER)*100);
+    fill.style.width=pct+'%';
+    if(pct<25) fill.style.background='#e22';
+    if(timeLeft<=0){ clearTimer(); if(!answered) timeout(); }
+  },100);
+}
+function clearTimer(){ if(timerH){clearInterval(timerH);timerH=null;} }
+
+function timeout(){
+  answered=true;
+  highlightCorrect();
+  showFB(false,'⏱ ХУГАЦАА ДУУСАВ');
+  doHit(false);
+  document.getElementById('next-btn').style.display='block';
+}
+function highlightCorrect(){
+  const q=selectedRounds[roundIdx].q[qIdx];
+  document.querySelectorAll('.choice').forEach(b=>{
+    b.disabled=true;
+    if(b.textContent.slice(1).trim()===q.o[q.a]) b.classList.add('correct');
+  });
+}
+function pick(btn, correct){
+  if(answered) return;
+  answered=true; clearTimer();
+  document.querySelectorAll('.choice').forEach(b=>b.disabled=true);
+  highlightCorrect();
+  if(correct){
+    btn.classList.add('correct');
+    totalCorrect++;
+    showFB(true, rnd(['✔  ЗӨВ!','✔  KNOCKOUT!','✔  PERFECT!','✔  ШИЛДЭГ!','✔  АВАРГА!']));
+    doHit(true);
+  } else {
+    btn.classList.add('wrong');
+    totalWrong++;
+    showFB(false, rnd(['✘  БУРУУ!','✘  ЦОХИЛТ АВЛАА!','✘  АЛДАА!','✘  БОЛГООМЖЛООРОЙ!']));
+    doHit(false);
+  }
+  document.getElementById('next-btn').style.display='block';
+}
+
+function doHit(playerPunches){
+  const pX=W*.27, eX=W*.73, hitY=GY-H*.35;
+  if(playerPunches){
+    // Player cross punch
+    player.setState('cross', .35, null);
+    setTimeout(()=>{
+      eHP=Math.max(0, eHP-DMG_PLAYER);
+      updateHP();
+      // Enemy hit reaction
+      enemy.flash=0.8;
+      enemy.shakeX=18;
+      if(eHP<=0){
+        enemy.setState('ko1',.5,()=>{
+          enemy.setState('ko2',.7,()=>{ enemy.setState('down',1,null); });
+        });
+      } else {
+        enemy.setState('hit',.4, null);
+      }
+      spawnHit(eX-20, hitY, true);
+      spawnText(eX, hitY-20, rnd(['KO!','POW!','BOOM!','CRACK!']), '#ff8c00');
+      document.getElementById('game-screen').classList.add('shake');
+      setTimeout(()=>document.getElementById('game-screen').classList.remove('shake'),310);
+    }, 180);
+  } else {
+    // Enemy punches player
+    enemy.setState('cross', .35, null);
+    setTimeout(()=>{
+      pHP=Math.max(0, pHP-DMG_ENEMY);
+      updateHP();
+      player.flash=0.8;
+      player.shakeX=-16;
+      if(pHP<=0){
+        player.setState('ko1',.5,()=>{
+          player.setState('ko2',.7,()=>{ player.setState('down',1,null); });
+        });
+      } else {
+        player.setState('hit',.4, null);
+      }
+      spawnHit(pX+20, hitY, false);
+      spawnText(pX, hitY-20, rnd(['HIT!','ОUCH!','UGH!','MISS!']), '#e22');
+      document.getElementById('game-screen').classList.add('shake');
+      setTimeout(()=>document.getElementById('game-screen').classList.remove('shake'),310);
+    }, 180);
+  }
+}
+
+function updateHP(){
+  document.getElementById('h-php').style.width=Math.max(0,pHP)+'%';
+  document.getElementById('h-ehp').style.width=Math.max(0,eHP)+'%';
+}
+
+function showFB(ok, msg){
+  const fb=document.getElementById('feedback');
+  fb.textContent=msg;
+  fb.className='feedback show '+(ok?'ok':'fail');
+}
+
+function nextQ(){
+  qIdx++;
+  const r=selectedRounds[roundIdx];
+  if(qIdx>=r.q.length||pHP<=0||eHP<=0) endRound();
+  else loadQ();
+}
+
+function endRound(){
+  clearTimer();
+  const won=pHP>eHP, draw=pHP===eHP;
+  if(won) pWins++;
+  setTimeout(()=>{
+    const ov=document.getElementById('ov-round');
+    const verd=document.getElementById('ovr-v');
+    const sub=document.getElementById('ovr-s');
+    const nxt=document.getElementById('ovr-next');
+    if(draw){ verd.textContent='ТЭНЦЭЛ'; verd.style.color='#888'; sub.innerHTML='Тэнцсэн тулаан!'; }
+    else if(won){ verd.textContent='ЯЛАЛТ'; verd.style.color='#c9a84c'; sub.innerHTML=`<strong>${playerName}</strong> ялав!`; }
+    else { verd.textContent='ЯЛАГДАЛ'; verd.style.color='#e22'; sub.innerHTML=`<strong>${selectedRounds[roundIdx].school}</strong> ялав!`; }
+    document.getElementById('ovr-c').innerHTML=`
+      <div class="ov-row"><span>Таны HP</span><span>${pHP}/100</span></div>
+      <div class="ov-row"><span>Зөв хариулт</span><span>${totalCorrect}</span></div>
+      <div class="ov-row"><span>Ялалтын үе</span><span>${pWins}/${roundIdx+1}</span></div>`;
+    nxt.textContent = roundIdx>=TOTAL_ROUNDS-1 ? 'ЭЦСИЙН ДҮН ▶' :
+      `ҮЕ ${roundIdx+2} — ${selectedRounds[roundIdx+1].school} ▶`;
+    ov.classList.add('show');
+  }, 900);
+}
+
+function nextRound(){
+  document.getElementById('ov-round').classList.remove('show');
+  roundIdx++;
+  if(roundIdx>=TOTAL_ROUNDS) showFinal();
+  else showRoundCard(roundIdx);
+}
+
+function showFinal(){
+  const acc=Math.round(totalCorrect/(TOTAL_ROUNDS*5)*100);
+  const ov=document.getElementById('ov-final');
+  const v=document.getElementById('ovf-v'), s=document.getElementById('ovf-s');
+  if(pWins>=4){ v.textContent='АВАРГА'; v.style.color='#c9a84c'; s.innerHTML=`<strong>${playerName}</strong> — монгол хэлний жинхэнэ аварга!`; }
+  else if(pWins>=3){ v.textContent='ЯЛАЛТ'; v.style.color='#4af'; s.innerHTML=`<strong>${playerName}</strong> — гайхалтай байлдлаа!`; }
+  else if(pWins>=2){ v.textContent='ТЭНЦЭЛ'; v.style.color='#888'; s.innerHTML=`Дахин хичээгээрэй!`; }
+  else { v.textContent='ЯЛАГДАЛ'; v.style.color='#e22'; s.innerHTML=`Монгол хэлийн дасгал хийн, дахин тулалдаарай!`; }
+  document.getElementById('ovf-c').innerHTML=`
+    <div class="ov-row"><span>Нийт асуулт</span><span>${TOTAL_ROUNDS*5}</span></div>
+    <div class="ov-row"><span>Зөв хариулт</span><span>${totalCorrect}</span></div>
+    <div class="ov-row"><span>Ялалтын үе</span><span>${pWins}/${TOTAL_ROUNDS}</span></div>
+    <div class="ov-row"><span>Нарийвчлал</span><span>${acc}%</span></div>`;
+  ov.classList.add('show');
+}
+
+function restartGame(){
+  document.getElementById('ov-final').classList.remove('show');
+  roundIdx=0; pScore=0; totalCorrect=0; totalWrong=0; pWins=0;
+  selectedRounds=[...ROUNDS].sort(()=>Math.random()-.5).slice(0,TOTAL_ROUNDS);
+  buildFighters(); showRoundCard(0);
+}
+function goIntro(){
+  clearTimer(); stopRender();
+  document.getElementById('ov-round').classList.remove('show');
+  document.getElementById('ov-final').classList.remove('show');
+  document.getElementById('game-screen').style.display='none';
+  document.getElementById('round-card').style.display='none';
+  document.getElementById('intro').style.display='flex';
+}
+
+function rnd(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+// Resize
+window.addEventListener('resize',()=>{ if(rAF){ resizeCanvas(); buildCrowd(); }});
+</script>
+</body>
+</html>
